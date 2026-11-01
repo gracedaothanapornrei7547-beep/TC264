@@ -1,0 +1,33 @@
+# ==============================================================================
+# AURIX Development Studio (ADS) & Eclipse 编译产物忽略规则
+# ==============================================================================
+Debug/
+Release/
+.metadata/
+.ads/
+.settings/
+*.launch
+*.log
+*.bak*
+
+# 编译中间文件与固件镜像
+*.o
+*.d
+*.obj
+*.elf
+*.hex
+*.mot
+*.srec
+*.map
+*.bin
+
+# 临时压缩包与备份脚本
+*.zip
+*.rar
+*.tar.gz
+*.bat
+
+# 操作系统与IDE临时文件
+.DS_Store
+Thumbs.db
+
