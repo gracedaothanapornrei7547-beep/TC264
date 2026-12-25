@@ -103,4 +103,6 @@ uint8  gpio_get_level(gpio_pin_enum pin);
 void   gnss_init(gps_device_enum dev);
 uint8  gnss_data_parse(void);
 
+#include "small_driver_uart_control.h"
+
 #endif

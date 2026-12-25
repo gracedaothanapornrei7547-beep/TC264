@@ -37,6 +37,7 @@ jobs:
           else
             echo "OK: Conflict guard triggered as expected:"
             cat build_sil/conflict.log
+            grep -q "is negative" build_sil/conflict.log
           fi
 
           echo "--- 3. Compile ENABLE_GPS_FUSION=1 with GNSS_UART=UART_1 ---"
