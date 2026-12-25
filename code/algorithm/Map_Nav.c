@@ -1,3 +1,9 @@
+/*
+ * code/algorithm/Map_Nav.c
+ *
+ *  【核心算法层】1ms 2D 航位推算、坡度水平投影与可选非 RTK GPS 组合导航
+ */
+
 #include "Map_Nav.h"
 #include "Control.h"
 #include <math.h>
@@ -160,6 +166,7 @@ void Map_SampleFast(float yaw_deg, float fwd_speed_raw, float slope_deg)
     }
 
     s_speed_mps = fwd_speed_raw * MAP_SPEED_TO_MPS;
+    s_pose.speed = s_speed_mps;
     float ds = s_speed_mps * MAP_DT_FAST;
 
     // 坡道水平投影：大于阈值时将斜坡位移投影至水平面
@@ -192,13 +199,16 @@ void Map_SampleFast(float yaw_deg, float fwd_speed_raw, float slope_deg)
 
 void Map_Update(void)
 {
-    if (!s_inited) return;
-    s_pose.speed = s_speed_mps;
+    /* s_pose 现由 1ms Map_SampleFast 单写者独占维护，本接口保留以兼容既有调用 */
+    (void)s_inited;
 }
 
 Map_Pose_t Map_GetPose(void)
 {
-    return s_pose;
+    uint32 irq_state = interrupt_global_disable();
+    Map_Pose_t snap = s_pose;
+    interrupt_global_enable(irq_state);
+    return snap;
 }
 
 /* ================== 可选非 RTK GPS (TAU1201) 组合导航 ================== */

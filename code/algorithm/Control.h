@@ -1,5 +1,12 @@
-#ifndef CODE_CONTROL_H_
-#define CODE_CONTROL_H_
+/*
+ * code/algorithm/Control.h
+ *
+ *  【核心算法层】三环串级平衡 PID、后轮速度闭环与前馈合成工具
+ *  核心归属：CPU0 实时控制环调用（1ms 角速度 / 5ms 角度 / 10ms 转向与速度）
+ */
+
+#ifndef CODE_ALGORITHM_CONTROL_H_
+#define CODE_ALGORITHM_CONTROL_H_
 
 #include "zf_common_headfile.h"
 
@@ -73,4 +80,4 @@ float normalize_angle(float angle);
 void  PID_Clear(PID_TypeDef *pid);
 void  PID_Clear_All(void);
 
-#endif /* CODE_CONTROL_H_ */
+#endif /* CODE_ALGORITHM_CONTROL_H_ */

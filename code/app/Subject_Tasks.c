@@ -1,3 +1,9 @@
+/*
+ * code/app/Subject_Tasks.c
+ *
+ *  【应用调度层】第 21 届智能车单车定向组三科目状态机、物理增益调度与多层保护
+ */
+
 #include "Subject_Tasks.h"
 #include "Shared_Data.h"
 #include "Control.h"
@@ -75,26 +81,32 @@ static void Subject_ApplySpeedGainSchedule(float v_mps, Subject_Mode_t mode)
     float k_loop_target = BALANCE_GAIN_MARGIN * k_crit;
 
     float t = subj_clamp((v_s - 0.80f) / 1.80f, 0.0f, 1.0f);
-    Angle_PID.kp = 19.5f + t * (10.0f - 19.5f);
-    Angle_PID.kd = 16.0f + t * (12.0f - 16.0f);
-    Gyro_PID.kd  = 0.55f + t * (0.40f - 0.55f);
-    Gyro_PID.kp  = subj_clamp(k_loop_target / Angle_PID.kp, 0.055f, 0.36f);
+    float angle_kp = 19.5f + t * (10.0f - 19.5f);
+    float angle_kd = 16.0f + t * (12.0f - 16.0f);
+    float gyro_kd  = 0.55f + t * (0.40f - 0.55f);
+    float gyro_kp  = subj_clamp(k_loop_target / angle_kp, 0.055f, 0.36f);
+    float steer_kp = 0.42f;
+    float steer_kd = 3.2f;
 
     if (mode == SUBJECT_MODE_1)
     {
-        Steering_PID.kp = 0.42f + t * (0.58f - 0.42f);
-        Steering_PID.kd = 3.2f;
+        steer_kp = 0.42f + t * (0.58f - 0.42f);
+        steer_kd = 3.2f;
     }
     else if (mode == SUBJECT_MODE_2)
     {
-        Steering_PID.kp = 0.40f;
-        Steering_PID.kd = 3.8f;
+        steer_kp = 0.40f;
+        steer_kd = 3.8f;
     }
-    else
-    {
-        Steering_PID.kp = 0.42f;
-        Steering_PID.kd = 3.2f;
-    }
+
+    uint32 irq_state = interrupt_global_disable();
+    Angle_PID.kp    = angle_kp;
+    Angle_PID.kd    = angle_kd;
+    Gyro_PID.kd     = gyro_kd;
+    Gyro_PID.kp     = gyro_kp;
+    Steering_PID.kp = steer_kp;
+    Steering_PID.kd = steer_kd;
+    interrupt_global_enable(irq_state);
 }
 
 /* ==================================================================================
@@ -108,7 +120,7 @@ static void Subject_EnterBraking(void)
     }
     s_phase          = PHASE_BRAKING;
     g_subject_phase  = (uint8)s_phase;
-    s_brake_start_ms = system_getval_ms();
+    s_brake_start_ms = g_sys_tick_ms;
     g_lean_ff        = 0.0f;
     g_steer_ff       = 0.0f;
 }
@@ -123,7 +135,7 @@ static void Subject_UpdateBraking(const Map_Pose_t *pose)
     g_cross_err     = 0.0f;
 
     uint8 stopped = (fabsf(pose->speed) < BRAKE_STOP_SPEED_MPS) ? 1u : 0u;
-    uint8 timeout = ((uint32)(system_getval_ms() - s_brake_start_ms) >= BRAKE_TIMEOUT_MS) ? 1u : 0u;
+    uint8 timeout = ((uint32)(g_sys_tick_ms - s_brake_start_ms) >= BRAKE_TIMEOUT_MS) ? 1u : 0u;
     if (stopped || timeout)
     {
         s_speed_ref_mps = 0.0f;

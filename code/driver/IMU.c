@@ -1,3 +1,9 @@
+/*
+ * code/driver/IMU.c
+ *
+ *  【底层驱动层】IMU660RB (SPI0) 驱动、Mahony 四元数解算与倾斜补偿航向
+ */
+
 #include "IMU.h"
 
 volatile uint8 g_imu_ready = 0u;
@@ -382,10 +388,13 @@ void imu_init(void)
 
 IMU_AngleTypeDef imu_get_angle(void)
 {
-    return imu_angle;
+    uint32 irq_state = interrupt_global_disable();
+    IMU_AngleTypeDef snap = imu_angle;
+    interrupt_global_enable(irq_state);
+    return snap;
 }
 
 IMU_AngleTypeDef imu_get_display_angle(void)
 {
-    return imu_angle;
+    return imu_get_angle();
 }

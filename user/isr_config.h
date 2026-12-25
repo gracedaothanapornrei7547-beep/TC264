@@ -92,22 +92,22 @@
 
 
 //===================================================串口中断参数相关定义===============================================
-#define	UART0_INT_SERVICE       IfxSrc_Tos_cpu0	    // 定义串口0中断服务类型，即中断是由谁响应处理 IfxSrc_Tos_cpu0 IfxSrc_Tos_cpu1 IfxSrc_Tos_dma  不可设置为其他值
+#define	UART0_INT_SERVICE       IfxSrc_Tos_cpu1	    // 调试串口0归属 CPU1（与 Debug_Comm 读取 FIFO 同核，消除跨核竞态）
 #define UART0_TX_INT_PRIO       11	                // 定义串口0发送中断优先级 优先级范围1-255 越大优先级越高 与平时使用的单片机不一样
 #define UART0_RX_INT_PRIO       10	                // 定义串口0接收中断优先级 优先级范围1-255 越大优先级越高 与平时使用的单片机不一样
 #define UART0_ER_INT_PRIO       12	                // 定义串口0错误中断优先级 优先级范围1-255 越大优先级越高 与平时使用的单片机不一样
 
-#define	UART1_INT_SERVICE       IfxSrc_Tos_cpu0
+#define	UART1_INT_SERVICE       IfxSrc_Tos_cpu0     // 可选 TAU1201 GPS 串口1归属 CPU0（与 Map_Nav 融合同核）
 #define UART1_TX_INT_PRIO       13
 #define UART1_RX_INT_PRIO       14
 #define UART1_ER_INT_PRIO       15
 
-#define	UART2_INT_SERVICE       IfxSrc_Tos_cpu0
+#define	UART2_INT_SERVICE       IfxSrc_Tos_cpu1     // 无线/蓝牙/WiFi 串口2归属 CPU1（与 Debug_Comm 读取 FIFO 同核，消除跨核竞态）
 #define UART2_TX_INT_PRIO       16
 #define UART2_RX_INT_PRIO       17
 #define UART2_ER_INT_PRIO       18
 
-#define	UART3_INT_SERVICE       IfxSrc_Tos_cpu1
+#define	UART3_INT_SERVICE       IfxSrc_Tos_cpu1     // 无刷电调串口3接收中断归属 CPU1（解析速度帧写入 volatile 邮箱）
 #define UART3_TX_INT_PRIO       19
 #define UART3_RX_INT_PRIO       20
 #define UART3_ER_INT_PRIO       21

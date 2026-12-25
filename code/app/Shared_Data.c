@@ -1,10 +1,14 @@
 /*
- * Shared_Data.c
+ * code/app/Shared_Data.c
  *
- *  双核 (CPU0 / CPU1) 共享全局变量定义（普通 DSPR volatile 标量，无 .shared 段）
+ *  【应用调度层】双核 (CPU0 / CPU1) 共享全局变量定义（普通 DSPR volatile 标量，无 .shared 段）
  */
 
 #include "Shared_Data.h"
+#include "Servo.h"
+
+/* ---------- 系统单调 1ms 时基 ---------- */
+volatile uint32  g_sys_tick_ms      = 0u;
 
 /* ---------- 控制环目标与中介变量 ---------- */
 volatile float   g_yaw_ref          = 0.0f;
@@ -36,12 +40,14 @@ volatile float   Steer_Step         = 2.5f;
 /* ---------- 系统运行状态 ---------- */
 volatile uint8   g_balance_enable       = 0u;
 volatile uint8   g_motor_enable         = 0u;
-volatile uint8   WIFI_ENABLE            = 0u;
 volatile uint8   g_current_subject      = 1u;
 volatile uint8   g_subject_phase        = 0u;
 volatile uint32  g_subject_elapsed_ms   = 0u;
 volatile uint8   g_fault_flag           = 0u;
 volatile uint8   g_imu_cali_status      = 0u;
+
+/* ---------- 调试层状态 ---------- */
+volatile uint8   g_debug_comm_active    = 0u;
 
 /* ---------- 命令邮箱与在线调参 ---------- */
 volatile uint8   g_cmd_key_event        = 0u;

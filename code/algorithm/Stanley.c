@@ -1,3 +1,9 @@
+/*
+ * code/algorithm/Stanley.c
+ *
+ *  【核心算法层】增广 Stanley 横向路径跟踪（直线/圆弧/单调滑窗）与双曲率前馈
+ */
+
 #include "Stanley.h"
 #include "Control.h"
 #include <math.h>

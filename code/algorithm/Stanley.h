@@ -1,5 +1,12 @@
-#ifndef CODE_STANLEY_H_
-#define CODE_STANLEY_H_
+/*
+ * code/algorithm/Stanley.h
+ *
+ *  【核心算法层】增广 Stanley 横向路径跟踪（直线/圆弧/单调滑窗）与双曲率前馈
+ *  核心归属：CPU0 10ms 科目调度层调用
+ */
+
+#ifndef CODE_ALGORITHM_STANLEY_H_
+#define CODE_ALGORITHM_STANLEY_H_
 
 #include "zf_common_headfile.h"
 #include "Map_Nav.h"
@@ -71,4 +78,4 @@ Stanley_Output_t Stanley_TrackPath(const Map_Pose_t *pose,
                                    float yaw_rate_dps,
                                    const Stanley_Config_t *cfg);
 
-#endif /* CODE_STANLEY_H_ */
+#endif /* CODE_ALGORITHM_STANLEY_H_ */

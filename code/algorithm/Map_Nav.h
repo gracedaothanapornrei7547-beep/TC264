@@ -1,5 +1,12 @@
-#ifndef CODE_MAP_NAV_H_
-#define CODE_MAP_NAV_H_
+/*
+ * code/algorithm/Map_Nav.h
+ *
+ *  【核心算法层】1ms 2D 航位推算、坡度水平投影与可选非 RTK GPS 组合导航
+ *  核心归属：CPU0 独占（s_pose 由 1ms 中断单写者更新，读取经关中断快照防撕裂）
+ */
+
+#ifndef CODE_ALGORITHM_MAP_NAV_H_
+#define CODE_ALGORITHM_MAP_NAV_H_
 
 #include "zf_common_headfile.h"
 
@@ -76,4 +83,4 @@ void            Map_GpsSetMode(uint8 allow_yaw_fuse, uint8 allow_pos_fuse);
 void            Map_GpsTick10ms(void);
 Map_GpsStatus_t Map_GpsGetStatus(void);
 
-#endif /* CODE_MAP_NAV_H_ */
+#endif /* CODE_ALGORITHM_MAP_NAV_H_ */

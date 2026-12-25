@@ -1,5 +1,12 @@
-#ifndef CODE_SERVO_H_
-#define CODE_SERVO_H_
+/*
+ * code/driver/Servo.h
+ *
+ *  【底层驱动层】前轮转向数字舵机 PWM 驱动
+ *  核心归属：CPU0 独占（ATOM2_CH1_P33_5，默认 200Hz）
+ */
+
+#ifndef CODE_DRIVER_SERVO_H_
+#define CODE_DRIVER_SERVO_H_
 
 #include "zf_common_headfile.h"
 
@@ -22,6 +29,8 @@
 #define SERVO_MOTOR_DUTY(x)         ((float)PWM_DUTY_MAX / (1000.0f / (float)SERVO_MOTOR_FREQ) * (0.5f + (float)(x) / 90.0f))
 #define SERVO_MOTOR_PWM             (ATOM2_CH1_P33_5)               // 主板舵机 PWM 引脚
 
+void  Servo_Init(void);
+void  Servo_SetAngle(float angle_deg);
 float Angle_Limit(float Angle);
 
-#endif /* CODE_SERVO_H_ */
+#endif /* CODE_DRIVER_SERVO_H_ */

@@ -166,7 +166,7 @@ IFX_INTERRUPT(dma_ch5_isr, 0, DMA_INT_PRIO)
 
 
 // **************************** 串口中断函数 ****************************
-// 串口0默认作为调试串口
+// 串口0默认作为调试串口（isr_config.h 路由至 CPU1，与 Debug_Comm 同核）
 IFX_INTERRUPT(uart0_tx_isr, 0, UART0_TX_INT_PRIO)
 {
     interrupt_global_enable(0);                     // 开启中断嵌套
@@ -184,7 +184,7 @@ IFX_INTERRUPT(uart0_rx_isr, 0, UART0_RX_INT_PRIO)
 }
 
 
-// 串口1默认连接到摄像头配置串口
+// 串口1默认用于可选 TAU1201 GPS（isr_config.h 路由至 CPU0，与 Map_Nav 同核）
 IFX_INTERRUPT(uart1_tx_isr, 0, UART1_TX_INT_PRIO)
 {
     interrupt_global_enable(0);                     // 开启中断嵌套
@@ -203,7 +203,7 @@ IFX_INTERRUPT(uart1_rx_isr, 0, UART1_RX_INT_PRIO)
 #endif
 }
 
-// 串口2默认连接到无线转串口模块
+// 串口2默认连接到无线/蓝牙/WiFi 调试模块（isr_config.h 路由至 CPU1，与 Debug_Comm 同核）
 IFX_INTERRUPT(uart2_tx_isr, 0, UART2_TX_INT_PRIO)
 {
     interrupt_global_enable(0);                     // 开启中断嵌套
@@ -220,7 +220,7 @@ IFX_INTERRUPT(uart2_rx_isr, 0, UART2_RX_INT_PRIO)
 
 
 }
-// 串口3默认连接到GPS定位模块
+// 串口3用于逐飞双路无刷电调（uart3_rx_isr 定义在 cpu1_main.c，路由至 CPU1）
 IFX_INTERRUPT(uart3_tx_isr, 0, UART3_TX_INT_PRIO)
 {
     interrupt_global_enable(0);                     // 开启中断嵌套

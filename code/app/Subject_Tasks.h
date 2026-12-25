@@ -1,5 +1,12 @@
-#ifndef CODE_SUBJECT_TASKS_H_
-#define CODE_SUBJECT_TASKS_H_
+/*
+ * code/app/Subject_Tasks.h
+ *
+ *  【应用调度层】第 21 届智能车单车定向组三科目状态机、物理增益调度与多层保护
+ *  核心归属：CPU0 10ms 低优先级中断调度（参数写入经关中断保护与 1ms 环原子同步）
+ */
+
+#ifndef CODE_APP_SUBJECT_TASKS_H_
+#define CODE_APP_SUBJECT_TASKS_H_
 
 #include "zf_common_headfile.h"
 #include "Shared_Data.h"
@@ -110,4 +117,4 @@ void  Subject_ResetRun(void);
 void  Subject_Process(void);
 float Subject_GetLeanLimit(void);
 
-#endif /* CODE_SUBJECT_TASKS_H_ */
+#endif /* CODE_APP_SUBJECT_TASKS_H_ */

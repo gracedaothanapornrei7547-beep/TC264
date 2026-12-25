@@ -1,5 +1,12 @@
-#ifndef _IMU_H_
-#define _IMU_H_
+/*
+ * code/driver/IMU.h
+ *
+ *  【底层驱动层】IMU660RB (SPI0) 驱动、Mahony 四元数解算与倾斜补偿航向
+ *  核心归属：CPU0 独占（1ms 中断更新，跨上下文读取经关中断快照保护防撕裂）
+ */
+
+#ifndef CODE_DRIVER_IMU_H_
+#define CODE_DRIVER_IMU_H_
 
 #include "zf_common_typedef.h"
 #include "zf_common_headfile.h"
@@ -91,4 +98,4 @@ uint8            imu_get_cali_status(void);
 void             imu_reset_yaw(void);
 float            convert_balance_roll(float raw_roll);
 
-#endif /* _IMU_H_ */
+#endif /* CODE_DRIVER_IMU_H_ */

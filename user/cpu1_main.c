@@ -1,73 +1,64 @@
+/*
+ * user/cpu1_main.c
+ *
+ *  【系统入口层】CPU1 人机交互、调试通信与电调回传接收核
+ *  职责边界：
+ *    - 阶段 1（双核屏障前）：仅关闭看门狗、使能中断并启动本核 STM，不提前操作任何外设
+ *    - 阶段 2（双核屏障后）：初始化按键、IPS114 (SPI2)、无线/蓝牙/WiFi/串口调试通信
+ *    - 主循环：1ms 非阻塞按键扫描 + 50Hz 逐飞助手收发 + 20Hz IPS114 屏显刷新
+ *    - 中断：UART3_RX（电调速度帧解析）；UART0/UART2 亦由 isr_config.h 路由至 CPU1
+ */
+
 #include "zf_common_headfile.h"
 #include "Shared_Data.h"
 #include "Key.h"
 #include "small_driver_uart_control.h"
+#include "Debug_Comm.h"
+#include "Debug_Display.h"
 
 #pragma section all "cpu1_dsram"
 // 将本语句与 #pragma section all restore 语句之间的全局变量都放在 CPU1 的 DSPR 中
 
-#define ASSISTANT_PERIOD_MS     (20u)       // 示波器回传限频 50Hz，避免挤占带宽
-
-/* ==================================================================================
- * 逐飞上位机在线调参与 8 通道诊断波形回传
- * 调参通道：0=Angle.kp 1=Angle.ki 2=Angle.kd 3=Steer.kp 4=Steer.kd 5=Speed.kp 6=Speed.ki 7=Speed.kd
- * 示波器通道：0=pitch 1=pitch_rate 2=yaw 3=yaw_ref 4=v_mps 5=pose_y 6=cross_err 7=lean_ff
- * 只写邮箱 g_tune_val/g_tune_dirty，由 CPU0 10ms 中断原子应用
- * ================================================================================== */
-static void Seekfree_Assistant_Process(void)
-{
-    seekfree_assistant_data_analysis();
-
-    for (uint8_t i = 0u; i < SEEKFREE_ASSISTANT_SET_PARAMETR_COUNT && i < 8u; i++)
-    {
-        if (seekfree_assistant_parameter_update_flag[i])
-        {
-            seekfree_assistant_parameter_update_flag[i] = 0u;
-            printf("receive data channel : %d, data : %f\r\n", i, seekfree_assistant_parameter[i]);
-            g_tune_val[i]   = seekfree_assistant_parameter[i];
-            g_tune_dirty[i] = 1u;
-        }
-    }
-
-    seekfree_assistant_oscilloscope_data.data[0] = g_pitch_show;
-    seekfree_assistant_oscilloscope_data.data[1] = g_pitch_rate;
-    seekfree_assistant_oscilloscope_data.data[2] = g_pose_yaw;
-    seekfree_assistant_oscilloscope_data.data[3] = g_yaw_ref;
-    seekfree_assistant_oscilloscope_data.data[4] = g_pose_speed_mps;
-    seekfree_assistant_oscilloscope_data.data[5] = g_pose_y;
-    seekfree_assistant_oscilloscope_data.data[6] = g_cross_err;
-    seekfree_assistant_oscilloscope_data.data[7] = g_lean_ff;
-    seekfree_assistant_oscilloscope_data.channel_num = 8u;
-    seekfree_assistant_oscilloscope_send(&seekfree_assistant_oscilloscope_data);
-}
-
-/* ==================================================================================
- * CPU1 主入口：非阻塞按键扫描、命令邮箱投递与上位机限频通信
- * ================================================================================== */
 void core1_main(void)
 {
+    /* ---- 阶段 1：严格等待 CPU0 完成时钟与底层控制外设初始化 ---- */
     disable_Watchdog();                     // 关闭看门狗
     interrupt_global_enable(0);             // 打开全局中断
-    system_start();                         // 启动 CPU1 STM 计时器（供非阻塞按键与限频使用）
-    Key_Init();                             // 在 CPU1 初始化按键（与 Get_KeyNum 同核）
+    system_start();                         // 启动 CPU1 STM 计时器
+    cpu_wait_event_ready();                 // 双核启动同步屏障
 
-    cpu_wait_event_ready();                 // 等待双核初始化完成
+    /* ---- 阶段 2：CPU1 独占初始化人机交互与调试层外设 ---- */
+    Key_Init();                             // 板载 4 路按键（基于 g_sys_tick_ms 非阻塞消抖）
+    Debug_Display_Init();                   // IPS114 彩屏 (SPI2)
+    Debug_Comm_Init();                      // 无线/蓝牙/WiFi/调试串口上位机链路
 
-    uint32 last_assistant_ms = system_getval_ms();
+    uint32 last_comm_ms    = g_sys_tick_ms;
+    uint32 last_display_ms = g_sys_tick_ms;
 
     while (TRUE)
     {
+        /* 1. 非阻塞按键扫描 -> 单写者邮箱投递给 CPU0 10ms 中断消费 */
         uint8 key = Get_KeyNum();
         if (key != 0u && g_cmd_key_event == 0u)
         {
+            SHARED_DATA_SYNC();
             g_cmd_key_event = key;
         }
 
-        uint32 now_ms = system_getval_ms();
-        if ((uint32)(now_ms - last_assistant_ms) >= ASSISTANT_PERIOD_MS)
+        uint32 now_ms = g_sys_tick_ms;
+
+        /* 2. 逐飞助手 50Hz (20ms) 波形回传与在线 PID 调参 */
+        if ((uint32)(now_ms - last_comm_ms) >= DEBUG_COMM_PERIOD_MS)
         {
-            last_assistant_ms = now_ms;
-            Seekfree_Assistant_Process();
+            last_comm_ms = now_ms;
+            Debug_Comm_Process();
+        }
+
+        /* 3. IPS114 彩屏 20Hz (50ms) 状态监控刷新 */
+        if ((uint32)(now_ms - last_display_ms) >= DEBUG_DISPLAY_PERIOD_MS)
+        {
+            last_display_ms = now_ms;
+            Debug_Display_Refresh();
         }
 
         system_delay_ms(1);

@@ -1,3 +1,9 @@
+/*
+ * code/algorithm/Control.c
+ *
+ *  【核心算法层】三环串级平衡 PID、后轮速度闭环与前馈合成工具
+ */
+
 #include "zf_common_headfile.h"
 #include "Control.h"
 #include <math.h>

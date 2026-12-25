@@ -1,5 +1,12 @@
-#ifndef CODE_KEY_H_
-#define CODE_KEY_H_
+/*
+ * code/driver/Key.h
+ *
+ *  【底层驱动层】板载 4 路独立按键非阻塞消抖驱动
+ *  核心归属：CPU1 独占（使用 CPU0 维护的单调 1ms 时基 g_sys_tick_ms）
+ */
+
+#ifndef CODE_DRIVER_KEY_H_
+#define CODE_DRIVER_KEY_H_
 
 #include "zf_common_headfile.h"
 
@@ -13,4 +20,4 @@
 void  Key_Init(void);
 uint8 Get_KeyNum(void);                     // 非阻塞消抖扫描，稳定按下沿返回 1..4，其余返回 0
 
-#endif /* CODE_KEY_H_ */
+#endif /* CODE_DRIVER_KEY_H_ */
