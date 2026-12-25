@@ -18,10 +18,10 @@
 #define SERVO_ANGLE_MAX             (150.5f)
 #endif
 
-#define SERVO_MOTOR_DUTY(x)         ((float)PWM_DUTY_MAX/(1000.0f/(float)SERVO_MOTOR_FREQ)*(0.5f+(float)(x)/90.0f))
+// 单精度浮点占空比换算：0°~180° 对应 0.5ms~2.5ms 脉宽
+#define SERVO_MOTOR_DUTY(x)         ((float)PWM_DUTY_MAX / (1000.0f / (float)SERVO_MOTOR_FREQ) * (0.5f + (float)(x) / 90.0f))
 #define SERVO_MOTOR_PWM             (ATOM2_CH1_P33_5)               // 主板舵机 PWM 引脚
 
 float Angle_Limit(float Angle);
 
 #endif /* CODE_SERVO_H_ */
-

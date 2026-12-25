@@ -1,24 +1,15 @@
 #include "zf_common_headfile.h"
 #include "Servo.h"
 
-// ------------------ ���ռ�ձȼ��㷽ʽ ------------------
-//
-// �����Ӧ�� 0-180 ��Ƕȶ�Ӧ ��������� 0.5ms-2.5ms �ߵ�ƽ
-//
-// ��ô��ͬƵ���µ�ռ�ձȼ��㷽ʽ����
-// PWM_DUTY_MAX/(1000/freq)*(1+Angle/180) �� 50hz ʱ���� PWM_DUTY_MAX/(1000/50)*(1+Angle/180)
-//
-// ��ô 100hz �� 90�ȵĴ�� ���ߵ�ƽʱ��1.5ms ��������Ϊ
-// PWM_DUTY_MAX/(1000/100)*(1+90/180) = PWM_DUTY_MAX/10*1.5
-//PWM_DUTY_MAX = 10000
-// ------------------ ���ռ�ձȼ��㷽ʽ ------------------
-//0~180��
+// ------------------ 舵机占空比计算方式 ------------------
+// 舵机活动角度 0~180° 对应高电平脉宽 0.5ms~2.5ms：
+//   duty = PWM_DUTY_MAX / (1000.0f / freq) * (0.5f + Angle / 90.0f)
+// 示例：200Hz（周期 5ms）下中位 90° 对应 1.5ms，即 30% 占空比 (PWM_DUTY_MAX = 10000 -> 3000)
+// ----------------------------------------------------------
 
 float Angle_Limit(float Angle)
 {
-    if (Angle <= SERVO_ANGLE_MIN) Angle = SERVO_ANGLE_MIN;
-    if (Angle >= SERVO_ANGLE_MAX) Angle = SERVO_ANGLE_MAX;
-
+    if (Angle < SERVO_ANGLE_MIN) Angle = SERVO_ANGLE_MIN;
+    if (Angle > SERVO_ANGLE_MAX) Angle = SERVO_ANGLE_MAX;
     return Angle;
 }
-
