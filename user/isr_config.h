@@ -53,11 +53,12 @@
 // 如果INT_SERVICE设置为IfxSrc_Tos_dma的话，ISR_PRIORITY的可设置范围则是0-47。
 
 //================================================PIT中断参数相关定义===============================================
-#define CCU6_0_CH0_INT_SERVICE	IfxSrc_Tos_cpu0	    // 定义CCU6_0 PIT通道0中断服务类型，即中断是由谁响应处理 IfxSrc_Tos_cpu0 IfxSrc_Tos_cpu1 IfxSrc_Tos_dma  不可设置为其他值
-#define CCU6_0_CH0_ISR_PRIORITY 30	                // 定义CCU6_0 PIT通道0中断优先级 优先级范围1-255 越大优先级越高 与平时使用的单片机不一样
+// 注意：TC264 优先级数值越大优先级越高；1ms 平衡控制环必须高于 10ms 速度/导航环
+#define CCU6_0_CH0_INT_SERVICE	IfxSrc_Tos_cpu0	    // 1ms 姿态解算与三环平衡控制中断
+#define CCU6_0_CH0_ISR_PRIORITY 35	                // 最高控制优先级（高于 CCU60_CH1）
 
-#define CCU6_0_CH1_INT_SERVICE	IfxSrc_Tos_cpu0
-#define CCU6_0_CH1_ISR_PRIORITY 31
+#define CCU6_0_CH1_INT_SERVICE	IfxSrc_Tos_cpu0     // 10ms 测速、航位/GPS融合、科目规划与电机下发中断
+#define CCU6_0_CH1_ISR_PRIORITY 30
 
 #define CCU6_1_CH0_INT_SERVICE	IfxSrc_Tos_cpu1
 #define CCU6_1_CH0_ISR_PRIORITY 32

@@ -35,6 +35,7 @@
 
 #include "isr_config.h"
 #include "isr.h"
+#include "Map_Nav.h"
 
 // 对于TC系列默认是不支持中断嵌套的，希望支持中断嵌套需要在中断内使用 interrupt_global_enable(0); 来开启中断嵌套
 // 简单点说实际上进入中断后TC系列的硬件自动调用了 interrupt_global_disable(); 来拒绝响应任何的中断，因此需要我们自己手动调用 interrupt_global_enable(0); 来开启中断的响应。
@@ -195,7 +196,11 @@ IFX_INTERRUPT(uart1_tx_isr, 0, UART1_TX_INT_PRIO)
 IFX_INTERRUPT(uart1_rx_isr, 0, UART1_RX_INT_PRIO)
 {
     interrupt_global_enable(0);                     // 开启中断嵌套
+#if ENABLE_GPS_FUSION
+    gnss_uart_callback();                           // 可选 TAU1201 GPS 串口接收回调（使用 UART1 避免与电机 UART3 冲突）
+#else
     camera_uart_handler();                          // 摄像头参数配置统一回调函数
+#endif
 }
 
 // 串口2默认连接到无线转串口模块
@@ -250,7 +255,7 @@ IFX_INTERRUPT(uart2_er_isr, 0, UART2_ER_INT_PRIO)
     interrupt_global_enable(0);                     // 开启中断嵌套
     IfxAsclin_Asc_isrError(&uart2_handle);
 }
-IFX_INTERRUPT(uart3_er_isr, 1, UART3_ER_INT_PRIO)
+IFX_INTERRUPT(uart3_er_isr, 0, UART3_ER_INT_PRIO)
 {
     interrupt_global_enable(0);                     // 开启中断嵌套
     IfxAsclin_Asc_isrError(&uart3_handle);
