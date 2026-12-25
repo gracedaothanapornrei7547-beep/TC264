@@ -7,9 +7,10 @@
 #define STANLEY_RAD2DEG         (57.2957795f)
 #define STANLEY_FINISH_DIST_M   (0.30f)
 
-static float s_lean_ff_filt = 0.0f;
-static float s_ct_err_filt  = 0.0f;
-static uint8 s_filter_init  = 0u;
+static float s_lean_ff_filt  = 0.0f;
+static float s_steer_ff_filt = 0.0f;
+static float s_ct_err_filt   = 0.0f;
+static uint8 s_filter_init   = 0u;
 
 static float stanley_clamp(float val, float limit)
 {
@@ -20,9 +21,10 @@ static float stanley_clamp(float val, float limit)
 
 void Stanley_ResetFilter(void)
 {
-    s_lean_ff_filt = 0.0f;
-    s_ct_err_filt  = 0.0f;
-    s_filter_init  = 0u;
+    s_lean_ff_filt  = 0.0f;
+    s_steer_ff_filt = 0.0f;
+    s_ct_err_filt   = 0.0f;
+    s_filter_init   = 0u;
 }
 
 /* ==================================================================================
@@ -58,9 +60,10 @@ static Stanley_Output_t stanley_eval(const Map_Pose_t *pose,
 
     if (!s_filter_init)
     {
-        s_ct_err_filt  = cross_err;
-        s_lean_ff_filt = 0.0f;
-        s_filter_init  = 1u;
+        s_ct_err_filt   = cross_err;
+        s_lean_ff_filt  = 0.0f;
+        s_steer_ff_filt = 0.0f;
+        s_filter_init   = 1u;
     }
     else
     {
@@ -85,8 +88,14 @@ static Stanley_Output_t stanley_eval(const Map_Pose_t *pose,
     lean_ff_raw = stanley_clamp(lean_ff_raw, cfg->lean_ff_limit_deg);
     s_lean_ff_filt = ff_alpha * s_lean_ff_filt + (1.0f - ff_alpha) * lean_ff_raw;
 
+    // 运动学前轮转角前馈：steer_ff_gain * atan(L * kappa)，同步低通消除稳态弯道倾角放大
+    float steer_ff_raw = cfg->lean_ff_sign * cfg->steer_ff_gain * atanf(MAP_WHEELBASE_L * kappa) * STANLEY_RAD2DEG;
+    steer_ff_raw = stanley_clamp(steer_ff_raw, cfg->steer_ff_limit_deg);
+    s_steer_ff_filt = ff_alpha * s_steer_ff_filt + (1.0f - ff_alpha) * steer_ff_raw;
+
     out.yaw_ref       = yaw_ref;
     out.lean_ff       = s_lean_ff_filt;
+    out.steer_ff      = s_steer_ff_filt;
     out.cross_err     = cross_err;
     out.heading_err   = normalize_angle(path_heading_deg - pose->yaw);
     out.kappa         = kappa;
@@ -162,6 +171,7 @@ Stanley_Output_t Stanley_TrackPath(const Map_Pose_t *pose,
     {
         out.yaw_ref       = pose->yaw;
         out.lean_ff       = 0.0f;
+        out.steer_ff      = 0.0f;
         out.cross_err     = 0.0f;
         out.heading_err   = 0.0f;
         out.kappa         = 0.0f;

@@ -31,3 +31,10 @@ Release/
 .DS_Store
 Thumbs.db
 
+# Python / SIL 仿真临时产物
+__pycache__/
+*.pyc
+build_sil/
+sim_results/
+sim_results_py/
+

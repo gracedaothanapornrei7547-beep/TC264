@@ -30,7 +30,11 @@ typedef enum
 
 #define SUBJECT_DT_S                (0.01f)     // 科目调度周期 (10ms)
 #define STANLEY_CT_SIGN             (-1.0f)     // 横偏纠偏方向（上车放偏 20~30cm 实测，发散则翻为 +1.0f）
-#define LEAN_FF_SIGN                (1.0f)      // 曲率倾角前馈符号（需与 Steering_Control 极性一致）
+#define LEAN_FF_SIGN                (1.0f)      // 曲率前馈符号（需与 Steering_Control 极性一致）
+#define STEER_FF_GAIN               (1.0f)      // 运动学前轮转角前馈比例（atan(L*kappa)；实车按连杆传动比标定，置 0 可禁用）
+#define STEER_FF_LIMIT_DEG          (25.0f)     // 运动学前轮转角前馈限幅 (deg)
+#define BALANCE_GAIN_MARGIN         (2.7f)      // 相对临界增益 g*L/v^2 的闭环裕度系数
+#define LAUNCH_MIN_SPEED_MPS        (0.60f)     // 无扰起步最低初始速度参考 (m/s)
 
 #define BRAKE_STOP_SPEED_MPS        (0.20f)     // 低于此速度视为已停稳，允许切断电机
 #define BRAKE_TIMEOUT_MS            (2500u)     // 闭环减速保护超时 (ms)

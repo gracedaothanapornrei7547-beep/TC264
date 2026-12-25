@@ -74,6 +74,7 @@ static void cpu0_process_commands(void)
                 g_motor_enable = 0u;
                 speed_ref      = 0;
                 g_lean_ff      = 0.0f;
+                g_steer_ff     = 0.0f;
                 Steering_Reset();
             }
             s_reset_isr_req = 1u;
@@ -282,6 +283,7 @@ IFX_INTERRUPT(cc60_pit_ch0_isr, 0, CCU6_0_CH0_ISR_PRIORITY)
                 g_motor_enable   = 0u;
                 speed_ref        = 0;
                 g_lean_ff        = 0.0f;
+                g_steer_ff       = 0.0f;
                 pwm_set_duty(SERVO_MOTOR_PWM, (uint32_t)SERVO_MOTOR_DUTY(SERVO_ANGLE_MID));
                 return;
             }
@@ -291,9 +293,9 @@ IFX_INTERRUPT(cc60_pit_ch0_isr, 0, CCU6_0_CH0_ISR_PRIORITY)
             s_fall_cnt = 0u;
         }
 
-        // 角速度内环 (1ms)
+        // 角速度内环 (1ms) + 运动学前轮转角前馈 g_steer_ff（消除弯道倾角稳态放大）
         angle_value = Gyro_Loop_Control(s_angle.pitch_rate, target_rate, &Gyro_PID);
-        angle_value = Angle_Limit(angle_value + SERVO_ANGLE_MID);
+        angle_value = Angle_Limit(angle_value + g_steer_ff + SERVO_ANGLE_MID);
         pwm_set_duty(SERVO_MOTOR_PWM, (uint32_t)SERVO_MOTOR_DUTY(angle_value));
 
         // 角度平衡中环 (5ms)：合成反馈倾角 + 曲率前馈倾角并统一限幅

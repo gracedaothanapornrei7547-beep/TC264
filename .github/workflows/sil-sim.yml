@@ -1,0 +1,66 @@
+name: TC264 Closed-Loop SIL Simulation
+
+on:
+  push:
+    branches: [ main, "opt/**" ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  sil-simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build & simulation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc python3 python3-numpy python3-matplotlib
+
+      - name: Build C SIL shared libraries (GPS=0 and GPS=1+UART_1) & verify conflict guard
+        run: |
+          mkdir -p build_sil
+          SRCS="code/Control.c code/Map_Nav.c code/Stanley.c code/Subject_Tasks.c code/Shared_Data.c code/Servo.c code/small_driver_uart_control.c sim/sil_bridge.c"
+
+          echo "--- 1. Compile ENABLE_GPS_FUSION=0 ---"
+          gcc -O2 -Wall -Wextra -Werror -shared -fPIC \
+            -DENABLE_GPS_FUSION=0 \
+            -Isim/stubs -Icode \
+            $SRCS -lm -o build_sil/libtc264_sil.so
+
+          echo "--- 2. Verify UART_3 conflict guard triggers with ENABLE_GPS_FUSION=1 ---"
+          if gcc -fsyntax-only -DENABLE_GPS_FUSION=1 -Isim/stubs -Icode code/Map_Nav.c 2>build_sil/conflict.log; then
+            echo "ERROR: UART_3 conflict guard did NOT fail!"
+            exit 1
+          else
+            echo "OK: Conflict guard triggered as expected:"
+            cat build_sil/conflict.log
+          fi
+
+          echo "--- 3. Compile ENABLE_GPS_FUSION=1 with GNSS_UART=UART_1 ---"
+          gcc -O2 -Wall -Wextra -Werror -shared -fPIC \
+            -DENABLE_GPS_FUSION=1 -DGNSS_UART=UART_1 \
+            -Isim/stubs -Icode \
+            $SRCS -lm -o build_sil/libtc264_sil_gps.so
+
+      - name: Run closed-loop nonlinear bicycle SIL simulation (REAL C firmware)
+        run: |
+          python3 sim/bike_sim.py --backend c \
+            --lib build_sil/libtc264_sil.so \
+            --gps-lib build_sil/libtc264_sil_gps.so \
+            --out sim_results
+
+      - name: Cross-check Python mirror backend (with slow-speed S2 sweep)
+        run: |
+          python3 sim/bike_sim.py --backend py --out sim_results_py
+
+      - name: Upload simulation plots and reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tc264-sil-results
+          path: |
+            sim_results/
+            sim_results_py/

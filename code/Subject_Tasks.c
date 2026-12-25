@@ -13,6 +13,7 @@
 /* ================== 科目内部运行状态 ================== */
 static Subject_Phase_t     s_phase               = PHASE_IDLE;
 static float               s_speed_ref_mps       = 0.0f;
+static uint8               s_speed_inited        = 0u;
 static uint32              s_phase_ticks         = 0u;
 static uint32              s_brake_start_ms      = 0u;
 static uint8               s_yaw_fault_ticks     = 0u;
@@ -62,35 +63,37 @@ float Subject_GetLeanLimit(void)
 }
 
 /* ==================================================================================
- * 平滑高低速增益调度（避免原版硬阈值跳变引发舵机突变抖动）
+ * 基于物理模型的 1/v^2 增益调度：
+ *   无飞轮单车稳态平衡临界增益 K_crit(v) = g * L / v^2
+ *   保证内环等效增益 K_loop = Angle_PID.kp * Gyro_PID.kp ≈ BALANCE_GAIN_MARGIN * K_crit(v)
+ *   （同时叠加运动学前轮转角前馈 steer_ff，消除弯道倾角稳态放大）
  * ================================================================================== */
 static void Subject_ApplySpeedGainSchedule(float v_mps, Subject_Mode_t mode)
 {
-    float v_abs = fabsf(v_mps);
+    float v_s = subj_clamp(fabsf(v_mps), 0.70f, 3.00f);
+    float k_crit = (9.80665f * MAP_WHEELBASE_L) / (v_s * v_s);
+    float k_loop_target = BALANCE_GAIN_MARGIN * k_crit;
+
+    float t = subj_clamp((v_s - 0.80f) / 1.80f, 0.0f, 1.0f);
+    Angle_PID.kp = 19.5f + t * (10.0f - 19.5f);
+    Angle_PID.kd = 16.0f + t * (12.0f - 16.0f);
+    Gyro_PID.kd  = 0.55f + t * (0.40f - 0.55f);
+    Gyro_PID.kp  = subj_clamp(k_loop_target / Angle_PID.kp, 0.055f, 0.36f);
 
     if (mode == SUBJECT_MODE_1)
     {
-        // 1.0 m/s -> 2.6 m/s 平滑插值：高速降低内环刚度抑制振荡，低速加大刚度防失速
-        float t = subj_clamp((v_abs - 1.0f) / 1.6f, 0.0f, 1.0f);
-        Gyro_PID.kp     = 0.13f + t * (0.052f - 0.13f);
-        Angle_PID.kp    = 14.5f + t * (8.5f - 14.5f);
-        Steering_PID.kp = 0.55f + t * (0.78f - 0.55f);
+        Steering_PID.kp = 0.42f + t * (0.58f - 0.42f);
+        Steering_PID.kd = 3.2f;
     }
     else if (mode == SUBJECT_MODE_2)
     {
-        // 低速八字维持高刚度稳定支撑
-        float t = subj_clamp((v_abs - 0.7f) / 0.8f, 0.0f, 1.0f);
-        Gyro_PID.kp     = 0.135f + t * (0.105f - 0.135f);
-        Angle_PID.kp    = 13.5f  + t * (11.5f - 13.5f);
-        Steering_PID.kp = 0.58f;
+        Steering_PID.kp = 0.40f;
+        Steering_PID.kd = 3.8f;
     }
     else
     {
-        // 科目三兼顾颠簸阻尼与爬坡支撑
-        float t = subj_clamp((v_abs - 0.9f) / 1.1f, 0.0f, 1.0f);
-        Gyro_PID.kp     = 0.13f + t * (0.095f - 0.13f);
-        Angle_PID.kp    = 15.0f + t * (12.5f - 15.0f);
-        Steering_PID.kp = 0.55f;
+        Steering_PID.kp = 0.42f;
+        Steering_PID.kd = 3.2f;
     }
 }
 
@@ -107,6 +110,7 @@ static void Subject_EnterBraking(void)
     g_subject_phase  = (uint8)s_phase;
     s_brake_start_ms = system_getval_ms();
     g_lean_ff        = 0.0f;
+    g_steer_ff       = 0.0f;
 }
 
 static void Subject_UpdateBraking(const Map_Pose_t *pose)
@@ -115,6 +119,7 @@ static void Subject_UpdateBraking(const Map_Pose_t *pose)
     speed_ref       = (int16)(s_speed_ref_mps * MAP_MPS_TO_SPEED_REF);
     g_yaw_ref       = pose->yaw;
     g_lean_ff       = 0.0f;
+    g_steer_ff      = 0.0f;
     g_cross_err     = 0.0f;
 
     uint8 stopped = (fabsf(pose->speed) < BRAKE_STOP_SPEED_MPS) ? 1u : 0u;
@@ -140,6 +145,7 @@ static uint8 Subject_CheckYawDivergence(const Map_Pose_t *pose, float yaw_ref_de
             g_motor_enable   = 0u;
             speed_ref        = 0;
             g_lean_ff        = 0.0f;
+            g_steer_ff       = 0.0f;
             s_phase          = PHASE_FAULT;
             g_subject_phase  = (uint8)s_phase;
             return 1u;
@@ -318,12 +324,14 @@ static void Subject1_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
     cfg.k_v               = 1.20f;
     cfg.k_yaw_damp        = 0.05f;
     cfg.corr_limit_deg    = 25.0f;
-    cfg.ct_sign           = STANLEY_CT_SIGN;
-    cfg.lean_ff_sign      = LEAN_FF_SIGN;
-    cfg.lean_ff_limit_deg = S1_LEAN_LIMIT_DEG;
-    cfg.lean_ff_lpf_alpha = 0.70f;
-    cfg.ct_lpf_alpha      = 0.30f;
-    cfg.min_speed_mps     = 0.35f;
+    cfg.ct_sign            = STANLEY_CT_SIGN;
+    cfg.lean_ff_sign       = LEAN_FF_SIGN;
+    cfg.lean_ff_limit_deg  = S1_LEAN_LIMIT_DEG;
+    cfg.steer_ff_gain      = STEER_FF_GAIN;
+    cfg.steer_ff_limit_deg = STEER_FF_LIMIT_DEG;
+    cfg.lean_ff_lpf_alpha  = 0.70f;
+    cfg.ct_lpf_alpha       = 0.30f;
+    cfg.min_speed_mps      = 0.35f;
 
     Stanley_Output_t st;
     float target_v = S1_V_CRUISE_MPS;
@@ -333,6 +341,7 @@ static void Subject1_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
         st = Stanley_TrackLine(pose, 0.0f, 0.0f, 0.0f, ang->yaw_rate, &cfg);
         g_yaw_ref   = st.yaw_ref;
         g_lean_ff   = st.lean_ff;
+        g_steer_ff  = st.steer_ff;
         g_cross_err = st.cross_err;
 
         if (pose->x >= S1_OUT_DIST_M - S1_DECEL_LEAD_M)
@@ -365,6 +374,7 @@ static void Subject1_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
         st = Stanley_TrackArc(pose, s_turn_cx, s_turn_cy, S1_TURN_RADIUS_M, S1_TURN_DIR, ang->yaw_rate, &cfg);
         g_yaw_ref   = st.yaw_ref;
         g_lean_ff   = st.lean_ff;
+        g_steer_ff  = st.steer_ff;
         g_cross_err = st.cross_err;
         target_v    = S1_V_TURN_MPS;
 
@@ -382,6 +392,7 @@ static void Subject1_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
         st = Stanley_TrackLine(pose, s_turn_cx, s_turn_return_y, 180.0f, ang->yaw_rate, &cfg);
         g_yaw_ref   = st.yaw_ref;
         g_lean_ff   = st.lean_ff;
+        g_steer_ff  = st.steer_ff;
         g_cross_err = st.cross_err;
 
         if (pose->x <= S1_RETURN_FINISH_X_M + S1_DECEL_LEAD_M)
@@ -418,17 +429,20 @@ static void Subject2_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
     cfg.k_v               = S2_STANLEY_KV;
     cfg.k_yaw_damp        = 0.02f;
     cfg.corr_limit_deg    = S2_CORR_LIMIT_DEG;
-    cfg.ct_sign           = STANLEY_CT_SIGN;
-    cfg.lean_ff_sign      = LEAN_FF_SIGN;
-    cfg.lean_ff_limit_deg = S2_LEAN_FF_LIMIT_DEG;
-    cfg.lean_ff_lpf_alpha = S2_LEAN_FF_LPF_ALPHA;
-    cfg.ct_lpf_alpha      = 0.45f;
-    cfg.min_speed_mps     = 0.30f;
+    cfg.ct_sign            = STANLEY_CT_SIGN;
+    cfg.lean_ff_sign       = LEAN_FF_SIGN;
+    cfg.lean_ff_limit_deg  = S2_LEAN_FF_LIMIT_DEG;
+    cfg.steer_ff_gain      = STEER_FF_GAIN;
+    cfg.steer_ff_limit_deg = STEER_FF_LIMIT_DEG;
+    cfg.lean_ff_lpf_alpha  = S2_LEAN_FF_LPF_ALPHA;
+    cfg.ct_lpf_alpha       = 0.45f;
+    cfg.min_speed_mps      = 0.30f;
 
     Stanley_Output_t st = Stanley_TrackPath(pose, s_s2_path, s_s2_count, &s_s2_idx,
                                             S2_SEARCH_WINDOW, ang->yaw_rate, &cfg);
     g_yaw_ref   = st.yaw_ref;
     g_lean_ff   = st.lean_ff;
+    g_steer_ff  = st.steer_ff;
     g_cross_err = st.cross_err;
 
     float target_v = s_s2_path[st.closest_idx].v_ref_mps;
@@ -507,12 +521,14 @@ static void Subject3_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
     cfg.k_v               = 0.80f;
     cfg.k_yaw_damp        = 0.03f;
     cfg.corr_limit_deg    = anti_disturb ? 14.0f : 24.0f;
-    cfg.ct_sign           = STANLEY_CT_SIGN;
-    cfg.lean_ff_sign      = LEAN_FF_SIGN;
-    cfg.lean_ff_limit_deg = S3_LEAN_LIMIT_DEG;
-    cfg.lean_ff_lpf_alpha = 0.82f;
-    cfg.ct_lpf_alpha      = anti_disturb ? 0.72f : 0.35f;
-    cfg.min_speed_mps     = 0.35f;
+    cfg.ct_sign            = STANLEY_CT_SIGN;
+    cfg.lean_ff_sign       = LEAN_FF_SIGN;
+    cfg.lean_ff_limit_deg  = S3_LEAN_LIMIT_DEG;
+    cfg.steer_ff_gain      = STEER_FF_GAIN;
+    cfg.steer_ff_limit_deg = STEER_FF_LIMIT_DEG;
+    cfg.lean_ff_lpf_alpha  = 0.82f;
+    cfg.ct_lpf_alpha       = anti_disturb ? 0.72f : 0.35f;
+    cfg.min_speed_mps      = 0.35f;
 
     float target_v = S3_V_FLAT_MPS;
     Stanley_Output_t st;
@@ -522,6 +538,7 @@ static void Subject3_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
         st = Stanley_TrackLine(pose, 0.0f, 0.0f, 0.0f, ang->yaw_rate, &cfg);
         g_yaw_ref   = st.yaw_ref;
         g_lean_ff   = st.lean_ff;
+        g_steer_ff  = st.steer_ff;
         g_cross_err = st.cross_err;
 
         if (s_ramp_state == RAMP_UP)
@@ -564,6 +581,7 @@ static void Subject3_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
         st = Stanley_TrackArc(pose, s_turn_cx, s_turn_cy, S3_TURN_RADIUS_M, S3_TURN_DIR, ang->yaw_rate, &cfg);
         g_yaw_ref   = st.yaw_ref;
         g_lean_ff   = st.lean_ff;
+        g_steer_ff  = st.steer_ff;
         g_cross_err = st.cross_err;
         target_v    = S3_V_TURN_MPS;
 
@@ -584,6 +602,7 @@ static void Subject3_Run(const Map_Pose_t *pose, const IMU_AngleTypeDef *ang)
         st = Stanley_TrackPath(pose, s_s3_slalom, s_s3_count, &s_s3_idx, 10u, ang->yaw_rate, &cfg);
         g_yaw_ref   = st.yaw_ref;
         g_lean_ff   = st.lean_ff;
+        g_steer_ff  = st.steer_ff;
         g_cross_err = st.cross_err;
         target_v    = S3_V_SLALOM_MPS;
 
@@ -609,9 +628,11 @@ void Subject_ResetRun(void)
     g_subject_elapsed_ms = 0u;
     g_fault_flag         = 0u;
     g_lean_ff            = 0.0f;
+    g_steer_ff           = 0.0f;
     g_cross_err          = 0.0f;
     g_yaw_ref            = 0.0f;
     s_speed_ref_mps      = 0.0f;
+    s_speed_inited       = 0u;
     speed_ref            = 0;
     s_phase_ticks        = 0u;
     s_yaw_fault_ticks    = 0u;
@@ -694,8 +715,10 @@ void Subject_Init(Subject_Mode_t mode)
     s_phase          = PHASE_IDLE;
     g_subject_phase  = (uint8)s_phase;
     s_speed_ref_mps  = 0.0f;
+    s_speed_inited   = 0u;
     speed_ref        = 0;
     g_lean_ff        = 0.0f;
+    g_steer_ff       = 0.0f;
     g_cross_err      = 0.0f;
     g_yaw_ref        = 0.0f;
     s_yaw_fault_ticks = 0u;
@@ -742,9 +765,18 @@ void Subject_Process(void)
     }
     if (s_phase == PHASE_DONE || s_phase == PHASE_FAULT)
     {
-        speed_ref = 0;
-        g_lean_ff = 0.0f;
+        speed_ref  = 0;
+        g_lean_ff  = 0.0f;
+        g_steer_ff = 0.0f;
         return;
+    }
+
+    // 无扰起步：首拍按当前推车速度（不低于 LAUNCH_MIN_SPEED_MPS）初始化速度参考，防起步急刹倒车
+    if (!s_speed_inited)
+    {
+        float v0 = fabsf(pose.speed);
+        s_speed_ref_mps = (v0 > LAUNCH_MIN_SPEED_MPS) ? v0 : LAUNCH_MIN_SPEED_MPS;
+        s_speed_inited  = 1u;
     }
 
     switch ((Subject_Mode_t)g_current_subject)

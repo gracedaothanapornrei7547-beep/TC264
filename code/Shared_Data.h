@@ -20,7 +20,8 @@
 /* ---------- 控制环目标与中介变量 (CPU0 写，CPU1 只读) ---------- */
 extern volatile float   g_yaw_ref;          // 目标航向角 (deg)
 extern volatile float   steer_lean;         // 航向环反馈期望侧倾角 (deg)
-extern volatile float   g_lean_ff;          // 曲率前馈期望侧倾角 (deg)
+extern volatile float   g_lean_ff;          // 曲率倾角前馈 (deg)
+extern volatile float   g_steer_ff;         // 运动学前轮转角前馈 (deg)
 extern volatile float   target_rate;        // 角度环输出期望角速度 (dps)
 extern volatile float   angle_value;        // 舵机最终输出角度 (deg)
 extern volatile int16_t speed_ref;          // 速度环目标值 (前进为负)

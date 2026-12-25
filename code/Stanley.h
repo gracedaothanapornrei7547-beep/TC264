@@ -25,7 +25,9 @@ typedef struct
     float ct_sign;              // 横偏修正方向符号（默认 -1.0f，现场放偏 20~30cm 实测验证）
     float lean_ff_sign;         // 曲率倾角前馈符号（默认 +1.0f，需与 Steering_Control 极性一致）
     float lean_ff_limit_deg;    // 曲率倾角前馈限幅 (deg)
-    float lean_ff_lpf_alpha;    // 倾角前馈一阶低通旧值权重（平滑八字 M 交叉点左倾->右倾切换）
+    float steer_ff_gain;        // 运动学前轮转角前馈系数 (atan(L*kappa) 比例，1.0=1:1连杆，0=禁用)
+    float steer_ff_limit_deg;   // 运动学前轮转角前馈限幅 (deg)
+    float lean_ff_lpf_alpha;    // 前馈一阶低通旧值权重（同步平滑 lean_ff 与 steer_ff）
     float ct_lpf_alpha;         // 横向误差一阶低通旧值权重（草地/颠簸段适度滤波）
     float min_speed_mps;        // 低于此速度时不施加横向纠偏（确保起步平稳）
 } Stanley_Config_t;
@@ -35,6 +37,7 @@ typedef struct
 {
     float  yaw_ref;             // 目标航向参考 (deg) -> 输入 Steering_Control
     float  lean_ff;             // 滤波后稳态曲率倾角前馈 (deg) -> 叠加到 Angle_Loop_Control 目标
+    float  steer_ff;            // 滤波后运动学前轮转角前馈 (deg) -> 叠加到舵机偏移（消除稳态弯道倾角放大）
     float  cross_err;           // 前轴有符号横向偏差 (m)
     float  heading_err;         // 航向误差 (deg)
     float  kappa;               // 当前位置插值曲率 (1/m)

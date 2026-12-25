@@ -10,6 +10,7 @@
 volatile float   g_yaw_ref          = 0.0f;
 volatile float   steer_lean         = 0.0f;
 volatile float   g_lean_ff          = 0.0f;
+volatile float   g_steer_ff         = 0.0f;
 volatile float   target_rate        = 0.0f;
 volatile float   angle_value        = SERVO_ANGLE_MID;
 volatile int16_t speed_ref          = 0;
